@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interfaz Criptográfica Python RSA</title>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --success: #16a34a;
+            --danger: #dc2626;
+            --bg: #f8fafc;
+            --card-bg: #ffffff;
+            --text: #1e293b;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 700px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        h1 {
+            text-align: center;
+            color: var(--primary);
+            margin-bottom: 10px;
+        }
+
+        .card {
+            background-color: var(--card-bg);
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+            border: 1px solid #e2e8f0;
+        }
+
+        .card h2 {
+            margin-top: 0;
+            font-size: 1.2rem;
+            color: #334155;
+            border-bottom: 2px solid #f1f5f9;
+            padding-bottom: 8px;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        label {
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+
+        input[type="file"] {
+            padding: 8px;
+            border: 1px dashed #cbd5e1;
+            border-radius: 4px;
+            background: #f8fafc;
+        }
+
+        button {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 10px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: opacity 0.2s;
+        }
+
+        button:hover {
+            opacity: 0.9;
+        }
+
+        button.btn-success { background-color: var(--success); }
+
+        .status {
+            margin-top: 10px;
+            padding: 10px;
+            border-radius: 6px;
+            font-weight: 600;
+            display: none;
+        }
+
+        .status.success {
+            background-color: #dcfce7;
+            color: #15803d;
+            border: 1px solid #bbf7d0;
+            display: block;
+        }
+
+        .status.error {
+            background-color: #fee2e2;
+            color: #b91c1c;
+            border: 1px solid #fecaca;
+            display: block;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Módulo de Firma Digital RSA (Python Backend)</h1>
+
+    <!-- SECCIÓN 1: Generar Llaves en Python -->
+    <div class="card">
+        <h2>1. Generar Llaves RSA (Ejecuta `llaves.py`)</h2>
+        <p>Hace una llamada al backend para ejecutar el script que genera las llaves <code>public_key1.pem</code> y <code>private_key1.pem</code>.</p>
+        <button onclick="generarLlaves()">Llamar a llaves.py</button>
+        <div id="keyStatus" class="status"></div>
+    </div>
+
+    <!-- SECCIÓN 2: Firmar Documento -->
+    <div class="card">
+        <h2>2. Firmar Documento (Ejecuta `firmar_documento`)</h2>
+        <div class="form-group">
+            <label>Seleccionar archivo a firmar:</label>
+            <input type="file" id="fileToSign">
+        </div>
+        <button class="btn-success" onclick="firmarDocumento()">Firmar Documento</button>
+        <div id="signStatus" class="status"></div>
+    </div>
+
+    <!-- SECCIÓN 3: Verificar Documento -->
+    <div class="card">
+        <h2>3. Verificar Integridad (Ejecuta `verficar_firma`)</h2>
+        <div class="form-group">
+            <label>Seleccionar archivo original a verificar:</label>
+            <input type="file" id="fileToVerify">
+        </div>
+        <div class="form-group">
+            <label>Seleccionar archivo de firma (<code>firma_imagen.bin</code>):</label>
+            <input type="file" id="signatureFile">
+        </div>
+        <button onclick="verificarFirma()">Verificar Documento</button>
+        <div id="verifyStatus" class="status"></div>
+    </div>
+</div>
+
+<script>
+    // URL base del backend en Python (Flask / FastAPI)
+    const API_URL = 'http://127.0.0.1:5000';
+
+    // 1. LLAMADA A LLAVES.PY
+    async function generarLlaves() {
+        const status = document.getElementById("keyStatus");
+        status.className = "status";
+        
+        try {
+            const res = await fetch(`${API_URL}/generar-llaves`, { method: 'POST' });
+            const data = await res.json();
+            
+            if (res.ok) {
+                status.className = "status success";
+                status.innerText = data.mensaje;
+            } else {
+                throw new Error(data.error || 'Error al generar llaves.');
+            }
+        } catch (err) {
+            status.className = "status error";
+            status.innerText = err.message;
+        }
+    }
+
+    // 2. LLAMADA A FIRMAR_DOCUMENTO EN ENCRIPTAMIENTOASIMETRICO.PY
+    async function firmarDocumento() {
+        const fileInput = document.getElementById("fileToSign");
+        const status = document.getElementById("signStatus");
+
+        if (!fileInput.files.length) {
+            alert("Por favor, selecciona un archivo.");
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append("documento", fileInput.files[0]);
+
+        try {
+            const res = await fetch(`${API_URL}/firmar`, {
+                method: 'POST',
+                body: formData
+            });
+
+            if (res.ok) {
+                // Se recibe el archivo firma_imagen.bin generado por Python
+                const blob = await res.blob();
+                const link = document.createElement("a");
+                link.href = URL.createObjectURL(blob);
+                link.download = "firma_imagen.bin";
+                link.click();
+
+                status.className = "status success";
+                status.innerText = "Documento firmado con éxito. Se descargó 'firma_imagen.bin'.";
+            } else {
+                const data = await res.json();
+                throw new Error(data.error || 'Error al firmar el documento.');
+            }
+        } catch (err) {
+            status.className = "status error";
+            status.innerText = err.message;
+        }
+    }
+
+    // 3. LLAMADA A VERFICAR_FIRMA EN ENCRIPTAMIENTOASIMETRICO.PY
+    async function verificarFirma() {
+        const fileToVerify = document.getElementById("fileToVerify").files[0];
+        const signatureFile = document.getElementById("signatureFile").files[0];
+        const status = document.getElementById("verifyStatus");
+
+        if (!fileToVerify || !signatureFile) {
+            alert("Por favor, selecciona tanto el archivo original como la firma (.bin).");
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append("documento", fileToVerify);
+        formData.append("firma", signatureFile);
+
+        try {
+            const res = await fetch(`${API_URL}/verificar`, {
+                method: 'POST',
+                body: formData
+            });
+            const data = await res.json();
+
+            if (data.valido) {
+                status.className = "status success";
+                status.innerText = "✓ " + data.mensaje;
+            } else {
+                status.className = "status error";
+                status.innerText = "✕ " + data.mensaje;
+            }
+        } catch (err) {
+            status.className = "status error";
+            status.innerText = "Error al conectar con el backend en Python: " + err.message;
+        }
+    }
+</script>
+
+</body>
+</html>
